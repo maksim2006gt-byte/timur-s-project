@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EduTest — образовательная платформа</title>
+
+<style>
+*{box-sizing:border-box}
+:root{
+--bg:#f4f4f6;
+--card:#fff;
+--text:#171717;
+--muted:#777;
+--border:#dedee3;
+--accent:#171717;
+}
+body.dark{
+--bg:#111;
+--card:#1d1d1d;
+--text:#f5f5f5;
+--muted:#aaa;
+--border:#383838;
+--accent:#fff;
+}
+body{
+margin:0;
+font-family:Arial,sans-serif;
+background:var(--bg);
+color:var(--text);
+transition:.25s;
+}
+button,input,select{font:inherit}
+button{
+cursor:pointer;
+color:var(--text);
+background:var(--card);
+border:1px solid var(--border);
+border-radius:14px;
+padding:13px 18px;
+transition:.2s;
+}
+button:hover{transform:translateY(-2px);border-color:var(--text)}
+button:disabled{opacity:.5;cursor:default}
+.primary{
+background:var(--text);
+color:var(--bg);
+border:none;
+}
+header{
+position:sticky;top:0;z-index:10;
+background:var(--card);
+border-bottom:1px solid var(--border);
+padding:16px 5%;
+display:flex;align-items:center;
+justify-content:space-between;
+gap:12px;
+}
+.logo{font-size:25px;font-weight:900;letter-spacing:-1.5px}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav button{padding:9px 13px;font-size:14px}
+main{max-width:1100px;margin:auto;padding:28px 20px}
+.hero{
+background:#171717;color:white;
+border-radius:28px;padding:38px;
+margin-bottom:28px;
+background-image:radial-gradient(circle at 90% 20%,#555,transparent 55%);
+}
+.hero h1{font-size:clamp(32px,6vw,58px);margin:10px 0}
+.hero p{color:#ccc;line-height:1.6}
+h2{font-size:26px;margin:24px 0 16px}
+h3{margin:8px 0}
+.grid{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(135px,1fr));
+gap:14px;
+}
+.card{
+background:var(--card);
+border:1px solid var(--border);
+border-radius:20px;
+padding:22px;
+}
+.class-card{
+text-align:left;
+min-height:120px;
+display:flex;flex-direction:column;
+justify-content:space-between;
+}
+.big{font-size:34px;font-weight:800}
+.muted{color:var(--muted);font-size:14px}
+.subject{
+text-align:left;
+min-height:130px;
+}
+.subject span{font-size:30px}
+.progress{
+height:9px;background:var(--border);
+border-radius:20px;overflow:hidden;margin:16px 0;
+}
+.progress div{
+height:100%;background:var(--text);
+transition:width .3s;
+}
+.option{
+display:block;width:100%;
+text-align:left;margin:10px 0;
+padding:16px;
+}
+.option.selected{border:2px solid var(--text)}
+.option.correct{border:2px solid #26964b;background:#26964b20}
+.option.wrong{border:2px solid #d34444;background:#d3444420}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+.question{font-size:23px;line-height:1.5}
+.tag{
+display:inline-block;
+border:1px solid var(--border);
+padding:6px 12px;border-radius:20px;
+font-size:13px;
+}
+.stat-grid{
+display:grid;grid-template-columns:repeat(3,1fr);
+gap:12px;margin:20px 0;
+}
+.stat{text-align:center}
+.reading{
+background:var(--bg);
+border-radius:14px;padding:18px;
+line-height:1.7;margin:15px 0;
+}
+input,select{
+width:100%;padding:14px;
+background:var(--card);color:var(--text);
+border:1px solid var(--border);
+border-radius:12px;margin:8px 0;
+}
+.hidden{display:none!important}
+footer{
+text-align:center;color:var(--muted);
+padding:30px;font-size:13px;
+}
+@media(max-width:600px){
+header{flex-wrap:wrap;padding:12px}
+main{padding:16px 12px}
+.hero{padding:24px}
+.grid{grid-template-columns:repeat(2,1fr);gap:10px}
+.card{padding:16px}
+.stat-grid{gap:6px}
+.big{font-size:27px}
+nav{width:100%}
+}
+</style>
+</head>
+<body>
+
+<header>
+<div class="logo">EduTest.</div>
+<nav>
+<button onclick="home()">Главная</button>
+<button onclick="stats()">Статистика</button>
+<button onclick="settings()">Настройки</button>
+</nav>
+</header>
+
+<main id="app"></main>
+<footer>EduTest · Учись и развивайся</footer>
+
+<script>
+const app=document.getElementById("app");
+
+let saved=JSON.parse(localStorage.getItem("edutest")||"[]");
+let grade=1;
+let subject="";
+let questions=[];
+let index=0;
+let answers=[];
+let selected=null;
+let checked=false;
+let currentPage="home";
+
+let dark=localStorage.getItem("dark")==="true";
+document.body.classList.toggle("dark",dark);
+
+function save(){
+localStorage.setItem("edutest",JSON.stringify(saved));
+}
+
+function subjects(g){
+let s=["Математика","Русский язык","Литература","Английский язык"];
+if(g<=4)s.push("Окружающий мир","Биология");
+if(g>=5)s.push("Биология","География","История");
+if(g>=7)s.push("Физика");
+if(g>=8)s.push("Химия");
+if(g>=9)s.push("Обществознание","Информатика");
+return s;
+}
+
+const icons={
+"Математика":"∑","Русский язык":"✎",
+"Литература":"▤","Английский язык":"EN",
+"Биология":"♧","Окружающий мир":"☀",
+"География":"◎","История":"⌛",
+"Физика":"⚛","Химия":"⚗",
+"Обществознание":"⚖","Информатика":"⌘"
+};
+
+function home(){
+currentPage="home";
+app.innerHTML=`
+<section class="hero">
+<span class="tag">Образовательная платформа</span>
+<h1>Проверь свои знания.</h1>
+<p>Выбери класс, предмет и пройди тест из 10 заданий.</p>
+</section>
+<h2>Выбери класс</h2>
+<div class="grid">
+${Array.from({length:11},(_,i)=>`
+<button class="class-card" onclick="chooseClass(${i+1})">
+<span class="big">${i+1}</span>
+<span>Класс →</span>
+</button>`).join("")}
+</div>`;
+}
+
+function chooseClass(g){
+grade=g;
+currentPage="subjects";
+app.innerHTML=`
+<button onclick="home()">← Все классы</button>
+<h2>${g} класс</h2>
+<p class="muted">Выбери предмет для тестирования</p>
+<div class="grid">
+${subjects(g).map(s=>`
+<button class="subject" onclick="start('${s}')">
+<span>${icons[s]}</span>
+<h3>${s}</h3>
+<div class="muted">10 заданий</div>
+</button>`).join("")}
+</div>`;
+}
+
+function shuffle(a){
+a=[...a];
+for(let i=a.length-1;i>0;i--){
+let j=Math.floor(Math.random()*(i+1));
+[a[i],a[j]]=[a[j],a[i]];
+}
+return a;
+}
+
+function q(text,correct,wrong,explanation="",audio=""){
+let options=shuffle([String(correct),...wrong.map(String)]);
+return {
+text,options,
+correct:options.indexOf(String(correct)),
+explanation:explanation||"Правильный ответ: "+correct,
+audio
+};
+}
+
+function math(g){
+let a=g*3+4,b=g+3,c=g*2+1;
+let n=g+4;
+let result=[];
+function num(t,v){
+result.push(q(t,v,[v+2,v-1,v+5],
+"Правильный результат: "+v));
+}
+if(g===1){
+num("Сколько будет 7 + 5?",12);
+num("Сколько будет 15 − 8?",7);
+num("У Маши 4 яблока, у Пети 3. Сколько вместе?",7);
+num("Какое число больше 9 на 4?",13);
+num("Продолжи ряд: 2, 4, 6, 8, …",10);
+num("У квадрата 4 стороны. Сколько сторон у двух квадратов вместе?",8);
+num("Было 10 конфет, съели 3. Сколько осталось?",7);
+num("Какое число стоит между 14 и 16?",15);
+num("На сколько 12 больше 7?",5);
+num("У трёх детей по 2 карандаша. Сколько всего?",6);
+}else if(g<=4){
+num(`Сколько будет ${a} × ${b}?`,a*b);
+num(`Сколько будет ${a*b} : ${b}?`,a);
+num(`В 5 коробках по ${b} карандашей. Сколько всего?`,5*b);
+num(`Найди периметр квадрата со стороной ${b} см.`,4*b);
+num(`Сколько будет ${a} + ${b} × 2?`,a+b*2);
+num(`Реши: x + ${b} = ${a+b}`,a);
+num(`У ${n} велосипедов по 2 колеса. Сколько колёс?`,2*n);
+num(`Сколько минут в ${b} часах?`,60*b);
+num(`Найди площадь прямоугольника ${a} на ${b} см.`,a*b);
+num(`Продолжи ряд: ${c}, ${c+3}, ${c+6}, …`,c+9);
+}else{
+num(`Реши уравнение ${b}x + ${c} = ${b*a+c}.`,a);
+num(`Найди ${g<=6?"дробь":"значение"}: ${
+g<=6?"3/4 от "+(4*a):"("+a+"² − "+b+"²)"} `,
+g<=6?3*a:a*a-b*b);
+num(`Вклад ${a*100} руб. увеличился на 10%. Сколько стало?`,a*110);
+num(`Автомобиль проехал ${a*b} км за ${b} часов. Найди скорость (км/ч).`,a);
+num(`Среднее арифметическое чисел ${a}, ${a+2}, ${a+4}.`,a+2);
+num(`Периметр прямоугольника ${2*(a+b)} см, ширина ${b} см. Найди длину.`,a);
+num(`Реши: ${b}(x − ${c}) = ${b*a}.`,a+c);
+num(`Продолжи арифметическую прогрессию: ${a}, ${a+3}, ${a+6}, …`,a+9);
+num(`Товар стоит ${a*20} руб. Скидка 25%. Новая цена?`,a*15);
+num(`Сумма двух чисел ${a+b}, одно из них ${b}. Найди другое.`,a);
+
+if(g>=7){
+result[1]=q(`Реши: x² = ${n*n}. Сколько действительных корней?`,
+2,[0,1,3],"Уравнение имеет два корня: ±"+n);
+result[2]=q(`Найди значение функции y = ${b}x − ${c} при x = ${a}.`,
+b*a-c,[b*a+c,b*a-c+1,b*a-c-2]);
+result[7]=q(`Найди коэффициент наклона прямой y = ${b}x + ${c}.`,
+b,[c,b+c,b-1]);
+}
+if(g>=9){
+result[4]=q("Чему равна вероятность выпадения чётного числа на честном шестигранном кубике?",
+"1/2",["1/3","1/6","2/3"],"Три из шести исходов чётные.");
+result[5]=q("Сколько решений имеет система x + y = 5, x − y = 1?",
+"Одно",["Ноль","Два","Бесконечно много"],"x = 3, y = 2.");
+}
+if(g>=10){
+result[8]=q("Чему равен sin 30°?","1/2",["√3/2","1","0"]);
+result[9]=q("Найди производную функции f(x) = x³.",
+"3x²",["x²","3x","x⁴/4"]);
+}
+}
+return result;
+}
+
+const banks={
+"Русский язык":[
+["На какой вопрос отвечает имя существительное?","Кто? Что?","Какой?","Что делать?","Как?"],
+["Какая часть речи обозначает действие?","Глагол","Прилагательное","Существительное","Наречие"],
+["Выбери слово с проверяемой безударной гласной.","Лесной","Стол","Дом","Кот"],
+["Какое слово является синонимом слова «смелый»?","Храбрый","Трусливый","Тихий","Слабый"],
+["В каком слове пишется жи?","Жираф","Жёлтый","Жук","Жар"],
+["Какой знак ставится в конце вопросительного предложения?","?","!",".",","],
+["Какое слово является антонимом слова «добрый»?","Злой","Хороший","Милый","Весёлый"],
+["Как называется часть слова перед корнем?","Приставка","Суффикс","Окончание","Основа"],
+["В каком слове есть мягкий знак?","Конь","Кот","Дом","Сад"],
+["Как называется главная часть предложения, обозначающая предмет речи?","Подлежащее","Сказуемое","Дополнение","Определение"]
+],
+"Литература":[
+["Кто написал «Мойдодыр»?","Корней Чуковский","Александр Пушкин","Сергей Есенин","Лев Толстой"],
+["Как называется устное народное произведение с вымышленными событиями?","Сказка","Доклад","Словарь","Правило"],
+["Кто является автором «Сказки о рыбаке и рыбке»?","Александр Пушкин","Иван Крылов","Антон Чехов","Самуил Маршак"],
+["Как называется короткое произведение с поучительным смыслом?","Басня","Роман","Повесть","Очерк"],
+["Кто написал басню «Ворона и Лисица»?","Иван Крылов","Александр Пушкин","Николай Гоголь","Лев Толстой"],
+["Как называется повторение согласных звуков в художественной речи?","Аллитерация","Метафора","Эпитет","Сравнение"],
+["Как называется лицо, создающее произведение?","Автор","Читатель","Герой","Издатель"],
+["Что такое эпитет?","Образное определение","Название главы","Рифмованная строка","Имя героя"],
+["Как называется созвучие окончаний стихотворных строк?","Рифма","Сюжет","Тема","Жанр"],
+["Кто написал «Дубровского»?","Александр Пушкин","Михаил Лермонтов","Николай Гоголь","Иван Тургенев"]
+],
+"Биология":[
+["Что необходимо растению для фотосинтеза?","Свет","Песок","Соль","Металл"],
+["Какой орган растения поглощает воду из почвы?","Корень","Цветок","Плод","Лист"],
+["Какое животное относится к млекопитающим?","Дельфин","Акула","Лягушка","Крокодил"],
+["Как называется основная единица строения живого организма?","Клетка","Ткань","Орган","Система"],
+["Какой орган человека перекачивает кровь?","Сердце","Лёгкие","Желудок","Печень"],
+["Какие организмы выделяют кислород при фотосинтезе?","Зелёные растения","Грибы","Животные","Все бактерии"],
+["Как называется наука о животных?","Зоология","Ботаника","География","Генетика"],
+["Где у человека происходит основной газообмен?","В лёгких","В желудке","В сердце","В почках"],
+["Как называется превращение гусеницы в бабочку?","Метаморфоз","Фотосинтез","Дыхание","Опыление"],
+["Какое животное является земноводным?","Лягушка","Ящерица","Воробей","Кролик"]
+],
+"Окружающий мир":[
+["Какое небесное тело освещает Землю?","Солнце","Луна","Марс","Венера"],
+["Как называется замёрзшая вода?","Лёд","Пар","Дождь","Туман"],
+["Какое время года наступает после зимы?","Весна","Осень","Лето","Зима"],
+["Какой прибор измеряет температуру?","Термометр","Компас","Линейка","Часы"],
+["Сколько сторон света обычно выделяют?","4","2","3","6"],
+["Как называется дом медведя зимой?","Берлога","Нора","Гнездо","Дупло"],
+["Какой орган помогает слышать?","Ухо","Глаз","Нос","Язык"],
+["Какое растение хвойное?","Ель","Берёза","Дуб","Рябина"],
+["На какой планете мы живём?","Земля","Марс","Юпитер","Сатурн"],
+["Как называется движение воды из облаков на землю?","Осадки","Испарение","Замерзание","Таяние"]
+],
+"География":[
+["Как называется уменьшенная модель Земли?","Глобус","Компас","План","Масштаб"],
+["Какой океан самый большой?","Тихий","Атлантический","Индийский","Северный Ледовитый"],
+["Как называется самая высокая гора мира над уровнем моря?","Эверест","Эльбрус","Килиманджаро","Монблан"],
+["Как называется воображаемая линия, делящая Землю на два полушария?","Экватор","Меридиан","Тропик","Полярный круг"],
+["На каком материке расположена пустыня Сахара?","Африка","Австралия","Евразия","Антарктида"],
+["Как называется наука об атмосфере и погоде?","Метеорология","Геология","Биология","Астрономия"],
+["Как называется место, где река начинается?","Исток","Устье","Приток","Русло"],
+["Какой материк расположен на Южном полюсе?","Антарктида","Евразия","Африка","Южная Америка"],
+["Что показывает масштаб карты?","Отношение расстояний","Высоту гор","Температуру воздуха","Глубину океана"],
+["Как называется оболочка Земли, состоящая из воздуха?","Атмосфера","Гидросфера","Литосфера","Биосфера"]
+],
+"История":[
+["В каком году произошло крещение Руси?","988","862","1240","1380"],
+["Кто крестил Русь?","Владимир","Игорь","Святослав","Олег"],
+["В каком году произошла Куликовская битва?","1380","1240","988","1147"],
+["Кто победил в Ледовом побоище?","Войско Александра Невского","Войско крестоносцев","Войско Батыя","Войско Наполеона"],
+["Кто стал первым русским царём?","Иван IV","Пётр I","Владимир","Николай II"],
+["Как назывался сбор дани князем с дружиной?","Полюдье","Вече","Урок","Посад"],
+["Кто написал «Повесть временных лет» по традиционной атрибуции?","Нестор","Кирилл","Мефодий","Рублёв"],
+["Как называлось народное собрание в Древней Руси?","Вече","Дружина","Приказ","Собор"],
+["В каком году началась Отечественная война с Наполеоном?","1812","1815","1700","1914"],
+["Какой город был столицей Древней Руси?","Киев","Москва","Тверь","Владимир"]
+],
+"Физика":[
+["Единица измерения силы?","Ньютон","Джоуль","Ватт","Паскаль"],
+["Как измеряется скорость в СИ?","м/с","кг","Н","с"],
+["Формула плотности?","ρ = m/V","ρ = mV","ρ = V/m","ρ = m+V"],
+["Как называется сила притяжения Земли?","Сила тяжести","Сила трения","Сила упругости","Сила Архимеда"],
+["Единица измерения работы?","Джоуль","Ватт","Ампер","Вольт"],
+["Какой прибор измеряет силу тока?","Амперметр","Вольтметр","Термометр","Барометр"],
+["Сколько метров в одном километре?","1000","100","10","10000"],
+["Как называется переход жидкости в пар?","Испарение","Конденсация","Плавление","Замерзание"],
+["Чему равна скорость при пути 100 м за 20 с?","5 м/с","2 м/с","10 м/с","20 м/с"],
+["Единица измерения давления?","Паскаль","Ньютон","Джоуль","Ватт"]
+],
+"Химия":[
+["Химическая формула воды?","H₂O","CO₂","O₂","NaCl"],
+["Символ кислорода?","O","H","C","N"],
+["Как называется частица с положительным зарядом?","Катион","Анион","Электрон","Нейтрон"],
+["Какой газ выделяется при фотосинтезе?","Кислород","Азот","Водород","Метан"],
+["Как называется таблица химических элементов?","Периодическая","Географическая","Логарифмическая","Сравнительная"],
+["Формула углекислого газа?","CO₂","CO","H₂","SO₂"],
+["Какой элемент обозначается Fe?","Железо","Фтор","Фосфор","Медь"],
+["Как называется соединение двух или более веществ в новое вещество?","Реакция соединения","Разложение","Замещение","Обмен"],
+["Какой заряд имеет электрон?","Отрицательный","Положительный","Нулевой","Переменный"],
+["Какова относительная атомная масса водорода приблизительно?","1","2","12","16"]
+],
+"Обществознание":[
+["Как называется основной закон государства?","Конституция","Указ","Договор","Приказ"],
+["Что такое общество?","Совокупность людей и их отношений","Только территория","Только население города","Группа животных"],
+["Как называется деятельность по созданию благ?","Труд","Отдых","Сон","Игра"],
+["Что относится к правам человека?","Право на образование","Право нарушать закон","Право лишать других прав","Право не соблюдать законы"],
+["Что такое экономика?","Хозяйственная деятельность","Наука о звёздах","Искусство","Природа"],
+["Кто такой гражданин?","Лицо, имеющее гражданство","Любой турист","Любой работник","Любой школьник"],
+["Как называется обмен товарами за деньги?","Торговля","Производство","Потребление","Обучение"],
+["Что такое потребность?","Нужда в чём-либо","Только желание купить телефон","Закон","Наказание"],
+["Как называется главный город государства?","Столица","Посёлок","Район","Область"],
+["Что регулирует общественные отношения в государстве?","Право","Погода","Климат","География"]
+],
+"Информатика":[
+["Сколько бит в одном байте?","8","4","16","10"],
+["Как называется последовательность действий для решения задачи?","Алгоритм","Файл","Монитор","Архив"],
+["Какая система счисления использует 0 и 1?","Двоичная","Десятичная","Восьмеричная","Шестнадцатеричная"],
+["Чему равно 101₂ в десятичной системе?","5","4","6","7"],
+["Как называется повторение команд в программе?","Цикл","Условие","Переменная","Массив"],
+["Какой тип данных хранит истину или ложь?","Логический","Строковый","Целый","Вещественный"],
+["Сколько байт в 2 Киб?","2048","2000","1024","4096"],
+["Как называется именованная область памяти?","Переменная","Оператор","Цикл","Функция"],
+["Какой оператор обозначает логическое И в Python?","and","or","not","if"],
+["Чему равно 110₂?","6","4","5","7"]
+]
+};
+
+const english=[
+["My name is Alex. I am twelve years old.",
+"How old is Alex?","12","10","11","13"],
+["Tom has a red bicycle.",
+"What colour is Tom's bicycle?","Red","Blue","Green","Black"],
+["We go to school on Monday.",
+"When do they go to school?","On Monday","On Sunday","On Friday","On Saturday"],
+["Anna has two cats and one dog.",
+"How many cats does Anna have?","Two","One","Three","Four"],
+["The library opens at nine o'clock.",
+"When does the library open?","At nine","At eight","At ten","At seven"],
+["I usually read books in the evening.",
+"When do I read books?","In the evening","In the morning","At noon","At midnight"],
+["The weather is cold and rainy today.",
+"What is the weather like?","Cold and rainy","Hot and sunny","Warm and dry","Cold and snowy"],
+["Ben lives in London with his family.",
+"Where does Ben live?","London","Paris","Rome","Berlin"],
+["Sarah bought three apples and two oranges.",
+"How many oranges did Sarah buy?","Two","Three","Five","One"],
+["Jack missed the bus, so he walked to school.",
+"How did Jack get to school?","He walked","He drove","He cycled","He took a train"]
+];
+
+function englishTest(g){
+return english.map((r,i)=>{
+let text=r[1],correct=r[2],wrong=r.slice(3);
+if(g>=5&&i===0){
+return q("What is the correct form? She ___ to school every day.",
+"goes",["go","going","gone"],"В Present Simple после she используется goes.",r[0]);
+}
+return q(text,correct,wrong,"Ответ: "+correct,r[0]);
+});
+}
+
+const advancedRussian=[
+["В каком слове пишется НН?","Стеклянный","Юный","Румяный","Зелёный"],
+["Какой падеж у слова «землю» в предложении «Вижу землю»?","Винительный","Родительный","Дательный","Творительный"],
+["Какой тип речи объясняет причины явления?","Рассуждение","Повествование","Описание","Диалог"],
+["В каком слове приставка ПРЕ-?","Прекрасный","Пришкольный","Приехать","Прибежать"],
+["Какое предложение сложное?","Солнце взошло, и птицы запели.","Солнце ярко светит.","Птицы громко поют.","Наступило утро."],
+["Какой частью речи является «быстро» в «Он быстро бежал»?","Наречие","Прилагательное","Существительное","Глагол"],
+["В каком слове корень -лаг-?","Предлагать","Положить","Лесной","Водный"],
+["Как называется второстепенный член, обозначающий признак предмета?","Определение","Дополнение","Обстоятельство","Сказуемое"],
+["В каком слове пишется НЕ слитно?","Ненавидеть","Не читал","Не был","Не пришёл"],
+["Какой глагол стоит в неопределённой форме?","Читать","Читаю","Читал","Читаешь"]
+];
+
+function bankTest(s,g){
+let bank=banks[s]||banks["Окружающий мир"];
+if(s==="Русский язык"&&g>=5)bank=advancedRussian;
+return bank.map(r=>q(r[0],r[1],r.slice(2)));
+}
+
+function start(s){
+subject=s;
+questions=s==="Математика"?math(grade):
+s==="Английский язык"?englishTest(grade):
+bankTest(s,grade);
+questions=shuffle(questions).slice(0,10);
+index=0;answers=[];selected=null;checked=false;
+currentPage="test";
+showQuestion();
+}
+
+function speak(){
+if(!("speechSynthesis" in window)){
+alert("Озвучивание не поддерживается браузером.");return;
+}
+speechSynthesis.cancel();
+let u=new SpeechSynthesisUtterance(questions[index].audio);
+u.lang="en-US";
+u.rate=0.85;
+speechSynthesis.speak(u);
+}
+
+function showQuestion(){
+let item=questions[index];
+app.innerHTML=`
+<button onclick="exitTest()">← К предметам</button>
+<h2>${subject}</h2>
+<span class="tag">${grade} класс</span>
+<div class="progress"><div style="width:${(index+1)*10}%"></div></div>
+<p class="muted">Задание ${index+1} из 10</p>
+<div class="card">
+<div class="question">${item.text}</div>
+${item.audio?`
+<div class="reading">
+<button onclick="speak()">▶ Прослушать текст</button>
+<details><summary>Показать текст</summary>
+<p>${item.audio}</p></details>
+</div>`:""}
+${item.options.map((o,i)=>`
+<button class="option" id="opt${i}" onclick="selectAnswer(${i})">
+${String.fromCharCode(65+i)}. ${o}
+</button>`).join("")}
+<div id="feedback"></div>
+<div class="actions">
+<button class="primary" id="check" onclick="checkAnswer()" disabled>
+Проверить
+</button>
+</div>
+</div>`;
+}
+
+function selectAnswer(i){
+if(checked)return;
+selected=i;
+document.querySelectorAll(".option").forEach((el,j)=>{
+el.classList.toggle("selected",i===j);
+});
+document.getElementById("check").disabled=false;
+}
+
+function checkAnswer(){
+if(selected===null||checked)return;
+checked=true;
+let item=questions[index];
+let ok=selected===item.correct;
+answers.push({selected,ok});
+document.getElementById("opt"+item.correct).classList.add("correct");
+if(!ok)document.getElementById("opt"+selected).classList.add("wrong");
+document.querySelectorAll(".option").forEach(el=>el.disabled=true);
+document.getElementById("feedback").innerHTML=`
+<div class="reading">
+<strong>${ok?"✓ Верно!":"✗ Ошибка"}</strong>
+<p>${item.explanation}</p>
+</div>`;
+let btn=document.getElementById("check");
+btn.disabled=false;
+btn.textContent=index===9?"Результат":"Следующее задание →";
+btn.onclick=next;
+}
+
+function next(){
+if(index===9){finish();return}
+index++;selected=null;checked=false;
+showQuestion();
+}
+
+function finish(){
+let score=answers.filter(a=>a.ok).length;
+saved.push({
+grade,subject,score,
+date:new Date().toLocaleString("ru-RU"),
+errors:questions.map((q,i)=>({
+question:q.text,
+answer:q.options[q.correct],
+ok:answers[i].ok
+})).filter(q=>!q.ok)
+});
+save();
+currentPage="result";
+app.innerHTML=`
+<div class="card" style="text-align:center">
+<h2>Тест завершён!</h2>
+<div class="big">${score*10}%</div>
+<p>Правильных ответов: ${score} из 10</p>
+<div class="progress"><div style="width:${score*10}%"></div></div>
+<h3>${score===10?"Отличный результат!":
+score>=7?"Хороший результат!":"Стоит повторить материал."}</h3>
+<div class="actions" style="justify-content:center">
+<button class="primary" onclick="start(subject)">Пройти снова</button>
+<button onclick="chooseClass(grade)">Предметы</button>
+<button onclick="stats()">Статистика</button>
+</div>
+</div>
+<h2>Разбор ошибок</h2>
+${questions.map((q,i)=>answers[i].ok?"":
+`<div class="card" style="margin-bottom:12px">
+<b>${q.text}</b>
+<p>Твой ответ: ${q.options[answers[i].selected]}</p>
+<p>Правильный ответ: ${q.options[q.correct]}</p>
+</div>`).join("")||"<p>Ошибок нет!</p>"}`;
+}
+
+function exitTest(){
+if(confirm("Выйти из теста? Текущий результат не сохранится.")){
+if("speechSynthesis" in window)speechSynthesis.cancel();
+chooseClass(grade);
+}
+}
+
+function stats(){
+currentPage="stats";
+let total=saved.length;
+let avg=total?Math.round(saved.reduce((a,b)=>a+b.score*10,0)/total):0;
+let best=total?Math.max(...saved.map(x=>x.score*10)):0;
+app.innerHTML=`
+<h2>Статистика</h2>
+<div class="stat-grid">
+<div class="card stat"><div class="big">${total}</div><span class="muted">Тестов</span></div>
+<div class="card stat"><div class="big">${avg}%</div><span class="muted">Средний</span></div>
+<div class="card stat"><div class="big">${best}%</div><span class="muted">Лучший</span></div>
+</div>
+<h2>История результатов</h2>
+${total?[...saved].reverse().map(x=>`
+<div class="card" style="margin-bottom:12px">
+<h3>${x.subject} · ${x.grade} класс</h3>
+<span class="muted">${x.date}</span>
+<p>${x.score}/10 — ${x.score*10}%</p>
+<div class="progress"><div style="width:${x.score*10}%"></div></div>
+<details><summary>Ошибки</summary>
+${x.errors.map(e=>`<p>${e.question}<br>Ответ: ${e.answer}</p>`).join("")||"Ошибок нет"}
+</details>
+</div>`).join(""):"<p>Пока нет пройденных тестов.</p>"}`;
+}
+
+function settings(){
+currentPage="settings";
+app.innerHTML=`
+<h2>Настройки</h2>
+<div class="card">
+<h3>Оформление</h3>
+<p>Светлая или тёмная тема</p>
+<button onclick="toggleTheme()">${dark?"☀ Светлая тема":"☾ Тёмная тема"}</button>
+</div>
+<div class="card" style="margin-top:16px">
+<h3>Данные</h3>
+<p>Результаты сохраняются в этом браузере.</p>
+<button onclick="clearStats()">Очистить статистику</button>
+</div>`;
+}
+
+function toggleTheme(){
+dark=!dark;
+document.body.classList.toggle("dark",dark);
+localStorage.setItem("dark",dark);
+settings();
+}
+
+function clearStats(){
+if(confirm("Удалить все результаты тестов?")){
+saved=[];save();settings();
+}
+}
+
+home();
+</script>
+</body>
+</html>
